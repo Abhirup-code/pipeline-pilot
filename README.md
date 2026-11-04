@@ -40,3 +40,7 @@ This is a local baseline on a tiny in-memory app, not a production benchmark.
 docker compose up --build
 # http://localhost:8000
 ```
+
+## License
+
+[Apache 2.0](LICENSE). Copyright 2026 Abhirup Khan.
