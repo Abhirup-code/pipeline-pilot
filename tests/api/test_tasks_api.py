@@ -97,3 +97,10 @@ def test_update_still_accepts_true_and_false(base_url):
     tid = create(base_url).json()["id"]
     assert requests.put(f"{base_url}/api/tasks/{tid}", json={"done": True}).json()["done"] is True
     assert requests.put(f"{base_url}/api/tasks/{tid}", json={"done": False}).json()["done"] is False
+
+def test_each_test_starts_with_an_empty_store(base_url):
+    # If this ever fails, some earlier test leaked state into this one.
+    assert requests.get(f"{base_url}/api/tasks").json() == []
+
+def test_ids_start_from_one_in_every_test(base_url):
+    assert create(base_url).json()["id"] == 1

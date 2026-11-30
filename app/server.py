@@ -99,6 +99,10 @@ def create_app():
             return jsonify(error="not found"), 404
         return "", 204
 
+    # Exposed so a test can reset the state between cases. The store is a closure over
+    # create_app, which is right for the app and leaves a test suite sharing one server
+    # with no way to get back to a known starting point.
+    app.store = store
     return app
 
 if __name__ == "__main__":
