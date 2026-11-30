@@ -70,3 +70,16 @@ def test_update_still_accepts_a_real_title(base_url):
     tid = create(base_url).json()["id"]
     r = requests.put(f"{base_url}/api/tasks/{tid}", json={"title": "  Renamed  "})
     assert r.status_code == 200 and r.json()["title"] == "Renamed"
+
+def test_update_enforces_the_same_length_limit_as_create(base_url):
+    # Create refused 101 characters and update took 5000, so the limit was a formality:
+    # post a short title, rename it to anything.
+    tid = create(base_url).json()["id"]
+    r = requests.put(f"{base_url}/api/tasks/{tid}", json={"title": "x" * 101})
+    assert r.status_code == 400 and r.json()["error"] == "title too long"
+    assert requests.get(f"{base_url}/api/tasks/{tid}").json()["title"] == "Write tests"
+
+def test_update_accepts_a_title_right_at_the_limit(base_url):
+    tid = create(base_url).json()["id"]
+    r = requests.put(f"{base_url}/api/tasks/{tid}", json={"title": "x" * 100})
+    assert r.status_code == 200 and len(r.json()["title"]) == 100

@@ -24,6 +24,12 @@ document.getElementById('form').onsubmit=async e=>{e.preventDefault();
 load();
 </script></body></html>"""
 
+# One limit, used by both the create and the update path. It lived as a literal in create
+# only, so a title that could not be posted could still be put: create "x", then rename it
+# to five thousand characters and the store took it.
+MAX_TITLE = 100
+
+
 def create_app():
     app = Flask(__name__)
     store = {"tasks": {}, "next": 1}
@@ -46,7 +52,7 @@ def create_app():
         title = (data.get("title") or "").strip()
         if not title:
             return jsonify(error="title is required"), 400
-        if len(title) > 100:
+        if len(title) > MAX_TITLE:
             return jsonify(error="title too long"), 400
         t = {"id": store["next"], "title": title, "done": False}
         store["tasks"][t["id"]] = t
@@ -71,9 +77,12 @@ def create_app():
             # perfectly ordinary bad request.
             if not isinstance(data["title"], str):
                 return jsonify(error="title must be a string"), 400
-            if not data["title"].strip():
+            title = data["title"].strip()
+            if not title:
                 return jsonify(error="title is required"), 400
-            t["title"] = data["title"].strip()
+            if len(title) > MAX_TITLE:
+                return jsonify(error="title too long"), 400
+            t["title"] = title
         if "done" in data:
             t["done"] = bool(data["done"])
         return jsonify(t)
