@@ -65,7 +65,13 @@ def create_app():
             return jsonify(error="not found"), 404
         data = request.get_json(silent=True) or {}
         if "title" in data:
-            if not str(data["title"]).strip():
+            # The check ran on str(value) and the assignment ran on the value itself, so a
+            # JSON number passed validation and then raised AttributeError inside strip().
+            # A client sending {"title": 123} got a 500 and a stack trace for what is a
+            # perfectly ordinary bad request.
+            if not isinstance(data["title"], str):
+                return jsonify(error="title must be a string"), 400
+            if not data["title"].strip():
                 return jsonify(error="title is required"), 400
             t["title"] = data["title"].strip()
         if "done" in data:

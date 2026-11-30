@@ -51,3 +51,22 @@ def test_list_contains_created_task(base_url):
     tid = create(base_url, "Listed task").json()["id"]
     ids = [t["id"] for t in requests.get(f"{base_url}/api/tasks").json()]
     assert tid in ids
+
+def test_update_rejects_a_title_that_is_not_a_string(base_url):
+    # The validation ran on str(value) and the assignment ran on the value, so a JSON
+    # number passed the check and then raised inside strip(): a 500 for a bad request.
+    tid = create(base_url).json()["id"]
+    for value in [123, 1.5, True, ["a"], {"a": 1}]:
+        r = requests.put(f"{base_url}/api/tasks/{tid}", json={"title": value})
+        assert r.status_code == 400, f"{value!r} should be rejected, got {r.status_code}"
+        assert r.json()["error"] == "title must be a string"
+
+def test_update_leaves_the_task_alone_when_it_rejects(base_url):
+    tid = create(base_url, "Original").json()["id"]
+    requests.put(f"{base_url}/api/tasks/{tid}", json={"title": 123})
+    assert requests.get(f"{base_url}/api/tasks/{tid}").json()["title"] == "Original"
+
+def test_update_still_accepts_a_real_title(base_url):
+    tid = create(base_url).json()["id"]
+    r = requests.put(f"{base_url}/api/tasks/{tid}", json={"title": "  Renamed  "})
+    assert r.status_code == 200 and r.json()["title"] == "Renamed"
