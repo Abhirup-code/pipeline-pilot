@@ -8,7 +8,7 @@ PAGE = """<!doctype html><html><head><title>Task Tracker</title></head><body>
 <p id="error" role="alert" style="color:red"></p>
 <ul id="list"></ul>
 <script>
-async function load(){const r=await fetch('/api/tasks');const t=await r.json();
+async function load(){const r=await fetch('/api/tasks');const t=(await r.json()).tasks;
  const l=document.getElementById('list');l.innerHTML='';
  t.forEach(x=>{const li=document.createElement('li');li.dataset.id=x.id;
   li.innerHTML=`<span class="title" style="text-decoration:${x.done?'line-through':'none'}">${x.title.replace(/</g,'&lt;')}</span>
@@ -24,6 +24,17 @@ document.getElementById('form').onsubmit=async e=>{e.preventDefault();
 load();
 </script></body></html>"""
 
+# One limit, used by both the create and the update path. It lived as a literal in create
+# only, so a title that could not be posted could still be put: create "x", then rename it
+# to five thousand characters and the store took it.
+MAX_TITLE = 100
+# The list endpoint returned every task in the store, in full, with no way to ask for less.
+# That is fine with ten tasks and not with ten thousand, and the Locust run creates tasks
+# for as long as it runs, so the load test was measuring a response that grew under it.
+DEFAULT_LIMIT = 50
+MAX_LIMIT = 200
+
+
 def create_app():
     app = Flask(__name__)
     store = {"tasks": {}, "next": 1}
@@ -38,7 +49,32 @@ def create_app():
 
     @app.get("/api/tasks")
     def list_tasks():
-        return jsonify(list(store["tasks"].values()))
+        def number(name, default, low, high):
+            raw = request.args.get(name)
+            if raw is None:
+                return default, None
+            try:
+                value = int(raw)
+            except ValueError:
+                return None, f"{name} must be a whole number"
+            if not low <= value <= high:
+                return None, f"{name} must be between {low} and {high}"
+            return value, None
+
+        limit, bad = number("limit", DEFAULT_LIMIT, 1, MAX_LIMIT)
+        if bad:
+            return jsonify(error=bad), 400
+        offset, bad = number("offset", 0, 0, 2**31)
+        if bad:
+            return jsonify(error=bad), 400
+
+        tasks = list(store["tasks"].values())
+        return jsonify(
+            total=len(tasks),
+            offset=offset,
+            limit=limit,
+            tasks=tasks[offset:offset + limit],
+        )
 
     @app.post("/api/tasks")
     def create_task():
@@ -46,7 +82,7 @@ def create_app():
         title = (data.get("title") or "").strip()
         if not title:
             return jsonify(error="title is required"), 400
-        if len(title) > 100:
+        if len(title) > MAX_TITLE:
             return jsonify(error="title too long"), 400
         t = {"id": store["next"], "title": title, "done": False}
         store["tasks"][t["id"]] = t
@@ -65,11 +101,26 @@ def create_app():
             return jsonify(error="not found"), 404
         data = request.get_json(silent=True) or {}
         if "title" in data:
-            if not str(data["title"]).strip():
+            # The check ran on str(value) and the assignment ran on the value itself, so a
+            # JSON number passed validation and then raised AttributeError inside strip().
+            # A client sending {"title": 123} got a 500 and a stack trace for what is a
+            # perfectly ordinary bad request.
+            if not isinstance(data["title"], str):
+                return jsonify(error="title must be a string"), 400
+            title = data["title"].strip()
+            if not title:
                 return jsonify(error="title is required"), 400
-            t["title"] = data["title"].strip()
+            if len(title) > MAX_TITLE:
+                return jsonify(error="title too long"), 400
+            t["title"] = title
         if "done" in data:
-            t["done"] = bool(data["done"])
+            # bool() accepts anything, so {"done": "no"} marked the task done and
+            # {"done": "false"} did too. Any non-empty string is truthy in Python, which
+            # makes the two most likely ways a client gets this wrong both fail silently
+            # and in the direction nobody wants.
+            if not isinstance(data["done"], bool):
+                return jsonify(error="done must be true or false"), 400
+            t["done"] = data["done"]
         return jsonify(t)
 
     @app.delete("/api/tasks/<int:tid>")
@@ -78,6 +129,10 @@ def create_app():
             return jsonify(error="not found"), 404
         return "", 204
 
+    # Exposed so a test can reset the state between cases. The store is a closure over
+    # create_app, which is right for the app and leaves a test suite sharing one server
+    # with no way to get back to a known starting point.
+    app.store = store
     return app
 
 if __name__ == "__main__":

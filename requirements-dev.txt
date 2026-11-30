@@ -1,0 +1,7 @@
+# Everything needed to test the application, on top of requirements.txt.
+-r requirements.txt
+pytest==9.2.0
+pytest-html==4.2.0
+requests==2.34.2
+playwright==1.63.0
+locust==2.47.0

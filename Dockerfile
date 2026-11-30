@@ -1,7 +1,11 @@
 FROM python:3.11-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /srv
-RUN pip install --no-cache-dir flask gunicorn
+# Install from the pinned file rather than naming packages here, so the image runs the same
+# Flask the tests ran against. Copied on its own first, so a change to app/ does not
+# invalidate the dependency layer.
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
 COPY app ./app
 RUN useradd --create-home appuser
 USER appuser
