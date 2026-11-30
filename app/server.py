@@ -84,7 +84,13 @@ def create_app():
                 return jsonify(error="title too long"), 400
             t["title"] = title
         if "done" in data:
-            t["done"] = bool(data["done"])
+            # bool() accepts anything, so {"done": "no"} marked the task done and
+            # {"done": "false"} did too. Any non-empty string is truthy in Python, which
+            # makes the two most likely ways a client gets this wrong both fail silently
+            # and in the direction nobody wants.
+            if not isinstance(data["done"], bool):
+                return jsonify(error="done must be true or false"), 400
+            t["done"] = data["done"]
         return jsonify(t)
 
     @app.delete("/api/tasks/<int:tid>")

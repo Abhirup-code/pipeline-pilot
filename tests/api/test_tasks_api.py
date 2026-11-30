@@ -83,3 +83,17 @@ def test_update_accepts_a_title_right_at_the_limit(base_url):
     tid = create(base_url).json()["id"]
     r = requests.put(f"{base_url}/api/tasks/{tid}", json={"title": "x" * 100})
     assert r.status_code == 200 and len(r.json()["title"]) == 100
+
+def test_update_requires_a_real_boolean_for_done(base_url):
+    # bool("no") is True, so a client sending the string "no" got a task marked done.
+    tid = create(base_url).json()["id"]
+    for value in ["no", "false", "0", 0, 1, None, []]:
+        r = requests.put(f"{base_url}/api/tasks/{tid}", json={"done": value})
+        assert r.status_code == 400, f"{value!r} should be rejected, got {r.status_code}"
+        assert r.json()["error"] == "done must be true or false"
+    assert requests.get(f"{base_url}/api/tasks/{tid}").json()["done"] is False
+
+def test_update_still_accepts_true_and_false(base_url):
+    tid = create(base_url).json()["id"]
+    assert requests.put(f"{base_url}/api/tasks/{tid}", json={"done": True}).json()["done"] is True
+    assert requests.put(f"{base_url}/api/tasks/{tid}", json={"done": False}).json()["done"] is False
