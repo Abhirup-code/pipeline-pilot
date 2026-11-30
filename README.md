@@ -29,7 +29,7 @@ and update, and `done` has to be a real boolean.
 ## Run it
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirements-dev.txt   # runtime deps come in via requirements.txt
 playwright install chromium
 pytest                      # 29 tests: 23 API, 6 UI
 ```

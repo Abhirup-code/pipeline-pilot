@@ -1,6 +1,5 @@
-flask
-pytest
-requests
-pytest-html
-playwright
-locust
+# What the application needs to run. The Dockerfile installs exactly this file, so the image
+# and the tests see the same Flask. It used to pip install flask and gunicorn by name inside
+# the Dockerfile, which meant the image could ship a different version from the one CI tested.
+Flask==3.1.3
+gunicorn==23.0.0
