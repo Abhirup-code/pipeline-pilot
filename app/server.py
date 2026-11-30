@@ -8,7 +8,7 @@ PAGE = """<!doctype html><html><head><title>Task Tracker</title></head><body>
 <p id="error" role="alert" style="color:red"></p>
 <ul id="list"></ul>
 <script>
-async function load(){const r=await fetch('/api/tasks');const t=await r.json();
+async function load(){const r=await fetch('/api/tasks');const t=(await r.json()).tasks;
  const l=document.getElementById('list');l.innerHTML='';
  t.forEach(x=>{const li=document.createElement('li');li.dataset.id=x.id;
   li.innerHTML=`<span class="title" style="text-decoration:${x.done?'line-through':'none'}">${x.title.replace(/</g,'&lt;')}</span>
@@ -28,6 +28,11 @@ load();
 # only, so a title that could not be posted could still be put: create "x", then rename it
 # to five thousand characters and the store took it.
 MAX_TITLE = 100
+# The list endpoint returned every task in the store, in full, with no way to ask for less.
+# That is fine with ten tasks and not with ten thousand, and the Locust run creates tasks
+# for as long as it runs, so the load test was measuring a response that grew under it.
+DEFAULT_LIMIT = 50
+MAX_LIMIT = 200
 
 
 def create_app():
@@ -44,7 +49,32 @@ def create_app():
 
     @app.get("/api/tasks")
     def list_tasks():
-        return jsonify(list(store["tasks"].values()))
+        def number(name, default, low, high):
+            raw = request.args.get(name)
+            if raw is None:
+                return default, None
+            try:
+                value = int(raw)
+            except ValueError:
+                return None, f"{name} must be a whole number"
+            if not low <= value <= high:
+                return None, f"{name} must be between {low} and {high}"
+            return value, None
+
+        limit, bad = number("limit", DEFAULT_LIMIT, 1, MAX_LIMIT)
+        if bad:
+            return jsonify(error=bad), 400
+        offset, bad = number("offset", 0, 0, 2**31)
+        if bad:
+            return jsonify(error=bad), 400
+
+        tasks = list(store["tasks"].values())
+        return jsonify(
+            total=len(tasks),
+            offset=offset,
+            limit=limit,
+            tasks=tasks[offset:offset + limit],
+        )
 
     @app.post("/api/tasks")
     def create_task():
