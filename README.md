@@ -41,10 +41,15 @@ python -m app.server
 locust -f load/locustfile.py --headless -u 20 -r 10 -t 15s --host http://127.0.0.1:5000
 ```
 
-## Sample load result (local machine, 15 s, 20 users)
+Each virtual user creates a task, reads it, and deletes it, so the store stays the same size
+for the whole run and the numbers describe a steady state rather than a store filling up.
 
-1,166 requests, 0 failures, median 3 ms, 95th percentile 5 ms, about 78 requests/s.
-This is a local baseline on a tiny in-memory app, not a production benchmark.
+## Sample load result
+
+The figures that used to sit here were measured before the list endpoint was paged and before
+the load test cleaned up after itself, so they described a response that grew for fifteen
+seconds. Re-run the command above for a baseline that means something, and note that it is a
+local measurement on a tiny in-memory app rather than a production benchmark.
 
 
 ## Run in Docker
