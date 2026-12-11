@@ -6,6 +6,11 @@ WORKDIR /srv
 # invalidate the dependency layer.
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
+# Apache-2.0 asks that the licence and the NOTICE travel with the work, and the image is a
+# copy of the work that leaves this repository on its own: it is pushed to GHCR and pulled by
+# people who never see the source tree. They were left behind, and *.md in .dockerignore meant
+# no amount of COPY . would have brought them either.
+COPY LICENSE NOTICE ./
 COPY app ./app
 RUN useradd --create-home appuser
 USER appuser
