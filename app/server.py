@@ -79,6 +79,12 @@ def create_app():
     @app.post("/api/tasks")
     def create_task():
         data = request.get_json(silent=True) or {}
+        # The same check update already makes. Without it a JSON number reached strip() and
+        # raised AttributeError, so {"title": 123} came back as a 500 with a stack trace for
+        # what is an ordinary bad request, and the README already said a title is a string
+        # on both paths.
+        if "title" in data and data["title"] is not None and not isinstance(data["title"], str):
+            return jsonify(error="title must be a string"), 400
         title = (data.get("title") or "").strip()
         if not title:
             return jsonify(error="title is required"), 400
