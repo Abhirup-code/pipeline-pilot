@@ -43,3 +43,24 @@ def test_html_in_title_is_escaped(page):
     add(page, "<b>bold</b>")
     expect(page.locator("#list li .title", has_text="<b>bold</b>")).to_be_visible()
     assert page.locator("#list li b").count() == 0
+
+def test_a_task_past_the_default_page_size_still_appears(page, base_url):
+    # The API pages at 50 and the page asked for the default, so the 51st task was invisible
+    # and nothing on screen said so.
+    import requests
+    for i in range(60):
+        requests.post(f"{base_url}/api/tasks", json={"title": f"bulk {i}"})
+    page.reload()
+    expect(page.locator("#list li .title", has_text="bulk 59")).to_be_visible()
+    expect(page.locator("#list li")).to_have_count(60)
+
+def test_it_says_so_when_there_are_more_tasks_than_it_can_show(page, base_url):
+    import requests
+    for i in range(205):
+        requests.post(f"{base_url}/api/tasks", json={"title": f"bulk {i}"})
+    page.reload()
+    expect(page.locator("#more")).to_have_text("Showing 200 of 205 tasks.")
+
+def test_it_says_nothing_when_everything_is_on_screen(page):
+    add(page, "Only task")
+    expect(page.locator("#more")).to_have_text("")

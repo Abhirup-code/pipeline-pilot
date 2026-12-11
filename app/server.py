@@ -7,8 +7,15 @@ PAGE = """<!doctype html><html><head><title>Task Tracker</title></head><body>
 <button id="add" type="submit">Add</button></form>
 <p id="error" role="alert" style="color:red"></p>
 <ul id="list"></ul>
+<p id="more" style="color:#555"></p>
 <script>
-async function load(){const r=await fetch('/api/tasks');const t=(await r.json()).tasks;
+// The API pages at 50 by default and this asked for the default, so task 51 onwards simply
+// were not in the response and the page said nothing about it. It asks for the most a page
+// can hold and says plainly when there are more than that.
+const PAGE_SIZE=200;
+async function load(){const r=await fetch('/api/tasks?limit='+PAGE_SIZE);const b=await r.json();const t=b.tasks;
+ document.getElementById('more').textContent=
+  b.total>t.length?`Showing ${t.length} of ${b.total} tasks.`:'';
  const l=document.getElementById('list');l.innerHTML='';
  t.forEach(x=>{const li=document.createElement('li');li.dataset.id=x.id;
   li.innerHTML=`<span class="title" style="text-decoration:${x.done?'line-through':'none'}">${x.title.replace(/</g,'&lt;')}</span>
