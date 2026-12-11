@@ -13,12 +13,16 @@ PAGE = """<!doctype html><html><head><title>Task Tracker</title></head><body>
 // were not in the response and the page said nothing about it. It asks for the most a page
 // can hold and says plainly when there are more than that.
 const PAGE_SIZE=200;
+// Escaping < alone kept tags out, which is what matters, but it left & as it came: a task
+// called "AT&amp;T" was drawn as "AT&T", and anyone who typed an entity saw the character it
+// stands for rather than what they wrote. & goes first, or it would re-escape its own output.
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
 async function load(){const r=await fetch('/api/tasks?limit='+PAGE_SIZE);const b=await r.json();const t=b.tasks;
  document.getElementById('more').textContent=
   b.total>t.length?`Showing ${t.length} of ${b.total} tasks.`:'';
  const l=document.getElementById('list');l.innerHTML='';
  t.forEach(x=>{const li=document.createElement('li');li.dataset.id=x.id;
-  li.innerHTML=`<span class="title" style="text-decoration:${x.done?'line-through':'none'}">${x.title.replace(/</g,'&lt;')}</span>
+  li.innerHTML=`<span class="title" style="text-decoration:${x.done?'line-through':'none'}">${esc(x.title)}</span>
   <button class="done">Done</button> <button class="del">Delete</button>`;
   li.querySelector('.done').onclick=async()=>{await fetch('/api/tasks/'+x.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({done:!x.done})});load()};
   li.querySelector('.del').onclick=async()=>{await fetch('/api/tasks/'+x.id,{method:'DELETE'});load()};

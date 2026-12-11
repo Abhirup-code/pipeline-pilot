@@ -64,3 +64,18 @@ def test_it_says_so_when_there_are_more_tasks_than_it_can_show(page, base_url):
 def test_it_says_nothing_when_everything_is_on_screen(page):
     add(page, "Only task")
     expect(page.locator("#more")).to_have_text("")
+
+def test_an_ampersand_is_shown_exactly_as_it_was_typed(page):
+    # Only < was escaped, so "AT&amp;T" was drawn as "AT&T": the title came back changed.
+    add(page, "AT&amp;T outage")
+    expect(page.locator("#list li .title")).to_have_text("AT&amp;T outage")
+
+def test_a_plain_ampersand_survives_too(page):
+    add(page, "Fish & chips")
+    expect(page.locator("#list li .title")).to_have_text("Fish & chips")
+
+def test_angle_brackets_are_still_text_and_not_markup(page):
+    add(page, "<b>bold</b> & <i>italic</i>")
+    expect(page.locator("#list li .title")).to_have_text("<b>bold</b> & <i>italic</i>")
+    assert page.locator("#list li b").count() == 0
+    assert page.locator("#list li i").count() == 0
