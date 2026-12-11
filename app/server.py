@@ -24,14 +24,21 @@ async function load(){const r=await fetch('/api/tasks?limit='+PAGE_SIZE);const b
  t.forEach(x=>{const li=document.createElement('li');li.dataset.id=x.id;
   li.innerHTML=`<span class="title" style="text-decoration:${x.done?'line-through':'none'}">${esc(x.title)}</span>
   <button class="done">Done</button> <button class="del">Delete</button>`;
-  li.querySelector('.done').onclick=async()=>{await fetch('/api/tasks/'+x.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({done:!x.done})});load()};
-  li.querySelector('.del').onclick=async()=>{await fetch('/api/tasks/'+x.id,{method:'DELETE'});load()};
+  li.querySelector('.done').onclick=()=>act(fetch('/api/tasks/'+x.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({done:!x.done})}));
+  li.querySelector('.del').onclick=()=>act(fetch('/api/tasks/'+x.id,{method:'DELETE'}));
   l.appendChild(li)})}
+// Done and Delete reloaded the list and said nothing either way, so a failure looked like a
+// click that did not register, and the message left over from an earlier failed add stayed on
+// screen through every one of them. Every action now clears the message or sets its own.
+async function act(pending){const e=document.getElementById('error');
+ try{const r=await pending;
+  e.textContent=r.ok?'':((await r.json().catch(()=>({}))).error||'That did not work. Try again.');
+  await load();return r.ok}
+ catch(err){e.textContent='Cannot reach the server.';return false}}
 document.getElementById('form').onsubmit=async e=>{e.preventDefault();
  const title=document.getElementById('title').value;
- const r=await fetch('/api/tasks',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title})});
- document.getElementById('error').textContent=r.ok?'':(await r.json()).error;
- if(r.ok)document.getElementById('title').value='';load()};
+ const ok=await act(fetch('/api/tasks',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title})}));
+ if(ok)document.getElementById('title').value=''};
 load();
 </script></body></html>"""
 
