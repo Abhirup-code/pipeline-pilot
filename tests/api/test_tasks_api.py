@@ -140,3 +140,26 @@ def test_an_offset_past_the_end_is_an_empty_page_not_an_error(base_url):
     create(base_url)
     body = requests.get(f"{base_url}/api/tasks?offset=100000").json()
     assert body["tasks"] == [] and body["total"] == 1
+
+def test_create_rejects_a_title_that_is_not_a_string(base_url):
+    # Update was fixed for this and create was left with it, so {"title": 123} answered 500.
+    for value in [123, 1.5, True, ["a"], {"a": 1}]:
+        r = requests.post(f"{base_url}/api/tasks", json={"title": value})
+        assert r.status_code == 400, f"{value!r} should be rejected, got {r.status_code}"
+        assert r.json()["error"] == "title must be a string"
+
+def test_create_still_rejects_a_missing_or_null_title(base_url):
+    for body in [{}, {"title": None}]:
+        r = requests.post(f"{base_url}/api/tasks", json=body)
+        assert r.status_code == 400 and r.json()["error"] == "title is required"
+
+def test_create_and_update_answer_the_same_way_for_the_same_bad_title(base_url):
+    tid = create(base_url).json()["id"]
+    posted = requests.post(f"{base_url}/api/tasks", json={"title": 123})
+    put = requests.put(f"{base_url}/api/tasks/{tid}", json={"title": 123})
+    assert posted.status_code == put.status_code == 400
+    assert posted.json() == put.json()
+
+def test_a_bad_create_leaves_nothing_behind(base_url):
+    requests.post(f"{base_url}/api/tasks", json={"title": 123})
+    assert requests.get(f"{base_url}/api/tasks").json()["total"] == 0

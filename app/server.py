@@ -7,20 +7,38 @@ PAGE = """<!doctype html><html><head><title>Task Tracker</title></head><body>
 <button id="add" type="submit">Add</button></form>
 <p id="error" role="alert" style="color:red"></p>
 <ul id="list"></ul>
+<p id="more" style="color:#555"></p>
 <script>
-async function load(){const r=await fetch('/api/tasks');const t=(await r.json()).tasks;
+// The API pages at 50 by default and this asked for the default, so task 51 onwards simply
+// were not in the response and the page said nothing about it. It asks for the most a page
+// can hold and says plainly when there are more than that.
+const PAGE_SIZE=200;
+// Escaping < alone kept tags out, which is what matters, but it left & as it came: a task
+// called "AT&amp;T" was drawn as "AT&T", and anyone who typed an entity saw the character it
+// stands for rather than what they wrote. & goes first, or it would re-escape its own output.
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+async function load(){const r=await fetch('/api/tasks?limit='+PAGE_SIZE);const b=await r.json();const t=b.tasks;
+ document.getElementById('more').textContent=
+  b.total>t.length?`Showing ${t.length} of ${b.total} tasks.`:'';
  const l=document.getElementById('list');l.innerHTML='';
  t.forEach(x=>{const li=document.createElement('li');li.dataset.id=x.id;
-  li.innerHTML=`<span class="title" style="text-decoration:${x.done?'line-through':'none'}">${x.title.replace(/</g,'&lt;')}</span>
+  li.innerHTML=`<span class="title" style="text-decoration:${x.done?'line-through':'none'}">${esc(x.title)}</span>
   <button class="done">Done</button> <button class="del">Delete</button>`;
-  li.querySelector('.done').onclick=async()=>{await fetch('/api/tasks/'+x.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({done:!x.done})});load()};
-  li.querySelector('.del').onclick=async()=>{await fetch('/api/tasks/'+x.id,{method:'DELETE'});load()};
+  li.querySelector('.done').onclick=()=>act(fetch('/api/tasks/'+x.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({done:!x.done})}));
+  li.querySelector('.del').onclick=()=>act(fetch('/api/tasks/'+x.id,{method:'DELETE'}));
   l.appendChild(li)})}
+// Done and Delete reloaded the list and said nothing either way, so a failure looked like a
+// click that did not register, and the message left over from an earlier failed add stayed on
+// screen through every one of them. Every action now clears the message or sets its own.
+async function act(pending){const e=document.getElementById('error');
+ try{const r=await pending;
+  e.textContent=r.ok?'':((await r.json().catch(()=>({}))).error||'That did not work. Try again.');
+  await load();return r.ok}
+ catch(err){e.textContent='Cannot reach the server.';return false}}
 document.getElementById('form').onsubmit=async e=>{e.preventDefault();
  const title=document.getElementById('title').value;
- const r=await fetch('/api/tasks',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title})});
- document.getElementById('error').textContent=r.ok?'':(await r.json()).error;
- if(r.ok)document.getElementById('title').value='';load()};
+ const ok=await act(fetch('/api/tasks',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title})}));
+ if(ok)document.getElementById('title').value=''};
 load();
 </script></body></html>"""
 
@@ -79,6 +97,12 @@ def create_app():
     @app.post("/api/tasks")
     def create_task():
         data = request.get_json(silent=True) or {}
+        # The same check update already makes. Without it a JSON number reached strip() and
+        # raised AttributeError, so {"title": 123} came back as a 500 with a stack trace for
+        # what is an ordinary bad request, and the README already said a title is a string
+        # on both paths.
+        if "title" in data and data["title"] is not None and not isinstance(data["title"], str):
+            return jsonify(error="title must be a string"), 400
         title = (data.get("title") or "").strip()
         if not title:
             return jsonify(error="title is required"), 400
